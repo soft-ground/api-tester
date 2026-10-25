@@ -15,7 +15,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - "8473:5432" # host 8473 -> container 5432 (for a DB GUI client)
+      - "${BIND_ADDRESS:-127.0.0.1}:8473:5432" # host 8473 -> container 5432 (for a DB GUI client)
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -31,10 +31,11 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?schema=public
       PORT: 3000
+      HOST: 0.0.0.0
       NODE_ENV: production
       TZ: Asia/Seoul # server local time (for now(), etc.) as KST
     ports:
-      - "8472:3000" # host 8472 -> container 3000 (to inspect the API directly)
+      - "${BIND_ADDRESS:-127.0.0.1}:8472:3000" # host 8472 -> container 3000 (to inspect the API directly)
     depends_on:
       db:
         condition: service_healthy
@@ -44,7 +45,7 @@ services:
     container_name: api-tester-web
     restart: unless-stopped
     ports:
-      - "8471:80" # host 8471 -> container 80 (browser access)
+      - "${BIND_ADDRESS:-127.0.0.1}:8471:80" # host 8471 -> container 80 (browser access)
     depends_on:
       - server
 
@@ -58,7 +59,7 @@ services:
       PORT: 3000
       UPLOAD_DIR: /data/uploads
     ports:
-      - "8474:3000" # host 8474 -> container 3000 (to inspect upload results directly)
+      - "${BIND_ADDRESS:-127.0.0.1}:8474:3000" # host 8474 -> container 3000 (to inspect upload results directly)
     volumes:
       - test-uploads:/data/uploads
 

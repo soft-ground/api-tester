@@ -42,6 +42,8 @@ multi-user deployment.
 ## 5. Infrastructure & deployment [P1]
 - [ ] Manage `.env` secrets such as the DB password (currently `.env` is gitignored) — use a secret manager
 - [ ] Run containers with least privilege (non-root)
+- [x] Bind desktop/direct server access and published Docker ports to loopback by default;
+      shared deployments explicitly configure `HOST` / `BIND_ADDRESS`.
 - [ ] CORS is intentionally not opened; if you later expose the API cross-origin, restrict it to known origins
 - [ ] Production logging/monitoring; never expose secrets in error responses
 - [ ] Dependency vulnerability scanning (`npm audit`, Dependabot, etc.)

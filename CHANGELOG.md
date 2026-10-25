@@ -9,6 +9,20 @@ Published images for each release are on GHCR (`ghcr.io/soft-ground/api-tester-w
 
 ## [Unreleased]
 
+### Fixed
+- Preserve request locks and shared environment groups when exporting and restoring backups.
+- Send saved multipart text fields in scenarios and report missing file contents before execution.
+- Record unexpected scenario failures and mark interrupted runs as failed after server restarts.
+- Evaluate only referenced variable rules and their dependencies; ignore disabled request fields
+  during substitution and keep query parameters before URL fragments.
+
+### Changed
+- Start scenario runs asynchronously, resume status updates when reopening a scenario, and reuse
+  the current execution ID when the same scenario is started while running.
+- Bind desktop and directly launched servers to loopback by default. Docker publishes ports on
+  loopback unless `BIND_ADDRESS` selects another interface.
+- Pin package dependencies and use `npm ci` in CI, Docker builds, and desktop server staging.
+
 ## [1.8.0] - 2026-09-09
 
 ### Added

@@ -1,12 +1,12 @@
-# API Tester — Desktop shell (work in progress)
+# API Tester — Desktop app
 
 An Electron wrapper that runs API Tester as a native Windows/macOS app, **without Docker**.
 It reuses the existing [`../server`](../server) (NestJS) and [`../web`](../web) (React build)
 unchanged — this folder only adds the desktop lifecycle and packaging.
 
-> Status: **milestone-1 scaffold.** The files here compile and lay out the architecture,
-> but this is a new track on the `feat/desktop` branch — not yet a runnable release. Run the
-> steps below on your machine (`npm install` pulls Electron, which is large).
+Download installers from [GitHub Releases](https://github.com/soft-ground/api-tester/releases)
+(tags beginning with `desktop-v`). Windows, macOS, and Linux packages include the server, UI,
+and PostgreSQL. Installers are currently unsigned; see the packaging notes below.
 
 ## Why Electron (not Tauri)
 
@@ -24,7 +24,7 @@ child process, so there is no CORS to fight.
    run with Electron's **bundled Node** (`ELECTRON_RUN_AS_NODE`), so no separate Node runtime
    is shipped;
 3. waits for `GET /api/health` to return 200;
-4. opens a window pointed at the server;
+4. opens a window pointed at the loopback-only server;
 5. kills the server child on quit.
 
 ## The two design decisions that matter
@@ -32,10 +32,8 @@ child process, so there is no CORS to fight.
 ### 1. Database — bundle Postgres, don't switch to SQLite
 
 The Prisma schema uses the **`Json` column type in 12+ fields** (headers, authConfig,
-variables, rule config/state, scenario extracts/asserts/results, …). **Prisma's `Json` type is
-not supported on SQLite**, so moving to SQLite would mean converting every one of those to
-`String` with manual (de)serialization across all modules — an invasive refactor that also
-forks the data layer away from the Docker build (Prisma migrations are per-provider).
+variables, rule config/state, scenario extracts/asserts/results, …). Keeping PostgreSQL in the
+desktop app lets both distributions share the same schema, queries, and migration history.
 
 So we **bundle a Postgres binary** (`embedded-postgres`) and manage it as a child process
 pointing at a data directory under the app's `userData`. This keeps the schema, migrations, and
@@ -49,7 +47,7 @@ with a dynamic `import()` from the CommonJS main.)
 
 In Docker, nginx serves the web files and proxies `/api`. The desktop app has no nginx, and the
 web client calls a **relative** `/api`, so the UI must be served from the **same origin** as the
-API. Milestone 2 adds a guarded static handler to the server so one port serves both:
+API. A guarded static handler in the server lets one port serve both:
 
 ```ts
 // server/src/main.ts (guarded so the Docker build is unaffected — flag is off there)
@@ -80,7 +78,10 @@ No Docker, no database setup — the app starts its own embedded Postgres.
 
 ```bash
 # 1) build the server + web (once, or after they change). From the desktop folder:
-cd desktop && npm install
+cd desktop && npm ci
+npm --prefix ../server ci
+npm --prefix ../server run prisma:generate
+npm --prefix ../web ci
 npm run build:deps        # builds ../server and ../web
 npm run build             # compiles the Electron main
 

@@ -199,6 +199,7 @@ async function startServer(port: number, databaseUrl: string): Promise<void> {
       ELECTRON_RUN_AS_NODE: '1', // run the entry as plain Node, not a second Electron
       NODE_ENV: 'production',
       PORT: String(port),
+      HOST: '127.0.0.1',
       DATABASE_URL: databaseUrl, // the embedded Postgres started above
       // Serve the web UI from the server so the window shows the real app on one origin.
       STATIC_DIR: process.env.STATIC_DIR ?? webDir(),

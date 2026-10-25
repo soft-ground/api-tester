@@ -3,7 +3,7 @@
 [![CI](https://github.com/soft-ground/api-tester/actions/workflows/ci.yml/badge.svg)](https://github.com/soft-ground/api-tester/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
-A **self-hosted web API testing tool** that runs locally with Docker.
+A **local API testing tool** available as a desktop app or a self-hosted web app with Docker.
 It replaces the ad-hoc "call things one by one with Swagger/curl" workflow with **saved and
 re-inspectable requests/responses**, **environment variables and dynamic values**, and
 **scenario / data-driven testing**.
@@ -13,6 +13,10 @@ re-inspectable requests/responses**, **environment variables and dynamic values*
 > this is the core value of the tool over Swagger/curl.
 
 See [`CHANGELOG.md`](./CHANGELOG.md) for the release history.
+
+For the standalone Windows, macOS, or Linux app, see the
+[desktop setup and download guide](./desktop/README.md). The Docker instructions below run the
+same server and UI with a container-managed PostgreSQL database.
 
 ---
 
@@ -88,7 +92,7 @@ ownership and a server-side execution model are what matter.
 - **Response viewer** — status, duration, size, JSON highlighting, Pretty/Raw, **lossless binary
   storage + download + (opt-in) preview**, and **export a JSON response to Excel (.xlsx)**.
 - **Import / export** — import from OpenAPI (Swagger) and curl, copy as curl, export/import a
-  full-workspace backup JSON.
+  backup JSON containing collections, endpoints, environments, and variable rules.
 - **Conveniences** — quick request (call once without saving), global search (Ctrl/Cmd+K),
   **copy the actual called URL** from a result (variables already resolved), **light / dark theme**,
   and bilingual UI (English / Korean).
@@ -286,6 +290,9 @@ data-row values resolve *after* rules, so an expression cannot read those.) Buil
 Examples: `concat(baseUrl, "/v1/", uuid())`, `pad(seq, 6, "0")`, `now("yyyyMMdd")`.
 
 **Import and backup are additive (never destructive)**
+Backups preserve collection nesting, request locks, shared environment groups, and rule state.
+Scenario definitions, scenario runs, and call history are outside the current backup format.
+
 Import **never overwrites or deletes** anything you already have. A **backup** or **OpenAPI
 (Swagger)** import adds only new items: when a name already exists (collection, endpoint,
 environment, or rule) the existing one is **kept** and the incoming duplicate is **skipped**. A
@@ -297,6 +304,21 @@ remove it first).
 Extraction and assertion paths use JSONPath notation. Supported: root `$`, dot access `$.a.b`,
 array index `$.items[0].id` (the `$` is optional). **Not supported**: wildcard `[*]`, recursive
 descent `..`, filters `[?()]`, slices `[0:2]`.
+
+**Scenario execution**
+The UI starts a run and checks its saved status until it finishes. Runs continue when you leave
+the page; reopening the scenario resumes status updates. Starting the same scenario again while
+it is running returns the existing run. Each outbound call retains its 30-second timeout; a
+multi-step or data-driven run can take longer overall. Server restarts mark interrupted runs as
+failed, and execution errors are shown with the failed run or step.
+
+Saved multipart text fields work in scenarios. Files selected in the request editor are temporary;
+to run a file upload in a scenario, provide its base64 `data` in that step's multipart body override.
+A file part without saved contents fails with an explanation before any request is sent.
+
+API clients can use `POST /api/scenarios/:id/runs` to receive a run with HTTP 202, then poll
+`GET /api/scenarios/runs/:runId`. The existing `POST /api/scenarios/:id/run` endpoint waits for
+the final result.
 
 **Request body: comments, required/optional, and the Fields view**
 The JSON body is **JSONC** — `//` line and `/* */` block comments are allowed and are **stripped
@@ -411,14 +433,14 @@ For hot-reloading the frontend and backend separately. **Running the DB in Docke
 docker compose up -d db      # DB in Docker only
 
 # Backend (terminal 1)
-cd server && npm install
+cd server && npm ci
 # DATABASE_URL example: postgresql://apitester:change_me@localhost:8473/apitester?schema=public
 npm run prisma:generate
 npx prisma migrate deploy    # apply migrations to the DB
 npm run start:dev            # http://localhost:3000
 
 # Frontend (terminal 2)
-cd web && npm install
+cd web && npm ci
 npm run dev                  # http://localhost:5173 (proxies /api to the Docker server)
 ```
 
@@ -451,7 +473,7 @@ tests** (Vitest); the DB-coupled services (endpoints, variable resolution, backu
 
 ```bash
 cd server
-npm install
+npm ci
 npm test            # unit tests (no database)
 npm run test:watch  # watch mode
 ```
@@ -467,7 +489,8 @@ docker run --rm --network api-tester_default -v "$PWD/server:/app" -w /app \
   node:20 sh -lc "npx prisma generate && npx prisma migrate deploy && npm run test:integration"
 ```
 
-CI runs the unit tests, the integration tests (with a Postgres service), the web type-check, and a
+CI runs the unit tests, the integration tests (with a Postgres service), type checks for server,
+web, and desktop, and a
 Docker build on every push/PR.
 
 ---
@@ -476,6 +499,7 @@ Docker build on every push/PR.
 
 - **server**: NestJS + Prisma + PostgreSQL — modules per domain (endpoints/executor/variables/history/scenarios/import/backup).
 - **web**: React (Vite) + nginx — reverse-proxies `/api/*` to the server.
+- **desktop**: Electron + embedded PostgreSQL — starts the same server and serves the same UI locally.
 
 ```
 api-tester/
@@ -485,6 +509,7 @@ api-tester/
 │   ├── prisma/schema.prisma
 │   └── src/               # modules per domain
 ├── web/                   # React (Vite) frontend + nginx
+├── desktop/               # Electron app, embedded DB, installers, and updates
 ├── test-api/              # local test API server (optional)
 └── docs/                  # security checklist, dependency licenses
 ```
@@ -498,6 +523,11 @@ api-tester/
   and CORS is intentionally not opened so the server does not expose stored secrets cross-origin.
 - Exposing hosts ports `8472` (API) and `8473` (DB) is **optional and for debugging**. Do not expose
   them on an untrusted network.
+- Docker ports bind to `127.0.0.1` by default. For a shared deployment, set `BIND_ADDRESS` in `.env`
+  to the intended host interface and restrict access with your firewall or authenticated reverse
+  proxy. This setting applies to the UI, API, DB, and optional test API ports.
+- The desktop server always binds to `127.0.0.1`. A directly launched server also uses loopback by
+  default; set `HOST` to change it. Containers set `HOST=0.0.0.0` for their internal network.
 - Request/response history is stored **in plaintext in the local DB**. Backup JSON can contain tokens
   and auth data, so be careful when sharing it (`*backup*.json` is gitignored).
 - **Limits:** each request times out after **30s**; response bodies are stored up to **25 MB**
