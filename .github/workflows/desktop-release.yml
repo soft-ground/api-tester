@@ -45,18 +45,19 @@ jobs:
       - name: Install & build server
         working-directory: server
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
+          npm run prisma:generate
           npm run build
 
       - name: Install & build web
         working-directory: web
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run build
 
       - name: Install desktop deps
         working-directory: desktop
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       # Windows/Linux: one native installer. `npm run dist` = build + prep:server + electron-builder.
       - name: Package the host-OS installer (prunes the server first)
@@ -71,16 +72,15 @@ jobs:
       # macOS: build both arm64 (native) and x64 (cross) dmgs on this Apple-Silicon runner.
       # embedded-postgres ships a per-arch Postgres binary; npm only installed the arm64 one, so
       # fetch the darwin-x64 binary too (electron-builder then bundles each arch's dmg with the
-      # matching one via its own os/cpu filtering). Version is pulled from embedded-postgres's own
-      # optionalDependencies so it always matches. A direct file require() sidesteps the package's
-      # restrictive "exports" field.
+      # matching one via its own os/cpu filtering). Use the exact version from the desktop lockfile
+      # so both architectures use the dependency versions selected for this release.
       - name: Add the Intel (x64) Postgres binary for the cross-arch mac build
         if: runner.os == 'macOS'
         working-directory: desktop
         run: |
-          ver=$(node -p "require('./node_modules/embedded-postgres/package.json').optionalDependencies['@embedded-postgres/darwin-x64']")
+          ver=$(node -p "require('./package-lock.json').packages['node_modules/@embedded-postgres/darwin-x64'].version")
           echo "Installing @embedded-postgres/darwin-x64@${ver}"
-          npm install "@embedded-postgres/darwin-x64@${ver}" --no-save --cpu=x64 --os=darwin --force --no-audit --no-fund
+          npm install "@embedded-postgres/darwin-x64@${ver}" --no-save --package-lock=false --cpu=x64 --os=darwin --force --no-audit --no-fund
 
       - name: Package the macOS installers (x64 + arm64)
         if: runner.os == 'macOS'

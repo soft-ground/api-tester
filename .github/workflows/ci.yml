@@ -22,7 +22,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+      - if: matrix.pkg == 'server'
+        run: npm run prisma:generate
       - run: npm test
 
   integration:
@@ -52,22 +54,29 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+      - run: npm run prisma:generate
       - run: npx prisma migrate deploy
       - run: npm run test:integration
 
-  typecheck-web:
-    name: Type-check (web)
+  typecheck:
+    name: Type-check (${{ matrix.pkg }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pkg: [server, web, desktop]
     defaults:
       run:
-        working-directory: web
+        working-directory: ${{ matrix.pkg }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+      - if: matrix.pkg == 'server'
+        run: npm run prisma:generate
       - run: npx tsc --noEmit
 
   docker-build:

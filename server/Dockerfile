@@ -5,7 +5,7 @@ WORKDIR /app
 RUN apt-get update -y && apt-get install -y --no-install-recommends openssl ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 COPY package*.json ./
-RUN npm install
+RUN npm ci --no-audit --no-fund
 COPY prisma ./prisma
 RUN npx prisma generate
 COPY tsconfig.json nest-cli.json ./
@@ -16,11 +16,12 @@ RUN npm run build
 FROM node:20-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
+ENV HOST=0.0.0.0
 RUN apt-get update -y && apt-get install -y --no-install-recommends openssl ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 COPY package*.json ./
 # prisma / @prisma/client are in dependencies, so they survive --omit=dev
-RUN npm install --omit=dev
+RUN npm ci --omit=dev --no-audit --no-fund
 COPY prisma ./prisma
 RUN npx prisma generate
 COPY --from=build /app/dist ./dist
