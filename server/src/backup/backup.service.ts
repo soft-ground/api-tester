@@ -52,6 +52,7 @@ export class BackupService {
       environments: environments.map((e) => ({
         name: e.name,
         isActive: e.isActive,
+        isShared: e.isShared,
         order: e.order,
         variables: e.variables,
       })),
@@ -113,6 +114,7 @@ export class BackupService {
           name: env.name,
           order: env.order ?? count,
           isActive: setActive,
+          isShared: env.isShared === true,
           variables: J(env.variables ?? {}),
         },
       });
@@ -206,6 +208,7 @@ export class BackupService {
       bodyTemplate: e.bodyTemplate,
       authType: e.authType,
       authConfig: e.authConfig,
+      locked: e.locked,
     };
   }
 
@@ -221,6 +224,7 @@ export class BackupService {
       bodyTemplate: ep.bodyTemplate ?? null,
       authType: ep.authType ?? 'none',
       authConfig: J(ep.authConfig ?? {}),
+      locked: ep.locked === true,
     };
   }
 }

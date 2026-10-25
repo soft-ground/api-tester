@@ -114,6 +114,7 @@ export class ExecutorService {
     dto: ExecuteDto,
     extraContext?: Record<string, string>,
   ): Promise<ExecuteResult> {
+    dto = this.activeRequest(dto);
     // 0) JSONC: allow // and /* */ comments in a JSON body (e.g. to annotate required/optional
     //    fields). Strip them (string-aware) BEFORE variable substitution, so a {{var}} inside a
     //    comment cannot block the request and the target API receives valid JSON.
@@ -155,13 +156,12 @@ export class ExecutorService {
       };
     }
 
-    let url = this.buildUrl(dto.url, dto.queryParams);
-    // An API key placed in the query is handled after URL assembly
+    const queryParams = [...(dto.queryParams ?? [])];
     const cfg = dto.authConfig ?? {};
     if (dto.authType === 'apikey' && cfg.in === 'query' && cfg.key) {
-      const sep = url.includes('?') ? '&' : '?';
-      url += `${sep}${encodeURIComponent(cfg.key)}=${encodeURIComponent(cfg.value ?? '')}`;
+      queryParams.push({ key: cfg.key, value: cfg.value ?? '' });
     }
+    const url = this.buildUrl(dto.url, queryParams);
     const method = (dto.method || 'GET').toUpperCase();
     const { fetchBody, preview: bodyPreview } = this.buildBody(method, dto);
     const headers = this.buildHeaders(dto);
@@ -306,9 +306,33 @@ export class ExecutorService {
 
   // ---- variable substitution ----
 
-  // Collect the names of {{name}} placeholders left after substitution, without duplicates
-  private collectUnresolved(dto: ExecuteDto): string[] {
-    const texts: string[] = [
+  private activeRequest(dto: ExecuteDto): ExecuteDto {
+    const method = (dto.method || 'GET').toUpperCase();
+    const hasBody = method !== 'GET' && method !== 'HEAD' && !!dto.bodyType && dto.bodyType !== 'none';
+    const cfg = dto.authConfig ?? {};
+    const authConfig =
+      dto.authType === 'bearer'
+        ? { token: cfg.token }
+        : dto.authType === 'basic'
+          ? { username: cfg.username, password: cfg.password }
+          : dto.authType === 'apikey'
+            ? { key: cfg.key, value: cfg.value, in: cfg.in }
+            : undefined;
+    return {
+      ...dto,
+      method,
+      headers: (dto.headers ?? []).filter((h) => h.enabled !== false && h.key),
+      queryParams: (dto.queryParams ?? []).filter((q) => q.enabled !== false && q.key),
+      body: hasBody && dto.bodyType !== 'multipart' ? dto.body : undefined,
+      multipart: hasBody && dto.bodyType === 'multipart'
+        ? (dto.multipart ?? []).filter((p) => p.enabled !== false && p.key)
+        : undefined,
+      authConfig,
+    };
+  }
+
+  private requestTexts(dto: ExecuteDto): string[] {
+    return [
       dto.url ?? '',
       dto.body ?? '',
       ...(dto.headers ?? []).flatMap((h) => [h.key, h.value ?? '']),
@@ -316,10 +340,14 @@ export class ExecutorService {
       ...Object.values(dto.authConfig ?? {}).map((v) => String(v ?? '')),
       ...(dto.multipart ?? []).flatMap((p) => [
         p.key,
-        p.type === 'file' ? '' : (p.value ?? ''),
-        p.filename ?? '',
+        p.type === 'file' ? (p.filename ?? '') : (p.value ?? ''),
       ]),
     ];
+  }
+
+  // Collect the names of {{name}} placeholders left after substitution, without duplicates
+  private collectUnresolved(dto: ExecuteDto): string[] {
+    const texts = this.requestTexts(dto);
     const found = new Set<string>();
     const re = /\{\{\s*([\p{L}\p{N}_.\-]+)\s*\}\}/gu;
     for (const t of texts) {
@@ -344,18 +372,7 @@ export class ExecutorService {
     extraContext?: Record<string, string>,
   ): Promise<{ dto: ExecuteDto; errors: Record<string, string> }> {
     // Gather all text in the request to decide whether placeholders exist
-    const texts: string[] = [
-      dto.url ?? '',
-      dto.body ?? '',
-      ...(dto.headers ?? []).flatMap((h) => [h.key, h.value ?? '']),
-      ...(dto.queryParams ?? []).flatMap((q) => [q.key, q.value ?? '']),
-      ...Object.values(dto.authConfig ?? {}).map((v) => String(v ?? '')),
-      ...(dto.multipart ?? []).flatMap((p) => [
-        p.key,
-        p.type === 'file' ? '' : (p.value ?? ''),
-        p.filename ?? '',
-      ]),
-    ];
+    const texts = this.requestTexts(dto);
     const hasVars = texts.some((t) => this.vars.hasPlaceholder(t));
 
     // If placeholders exist, evaluate rules too (sequence increment); otherwise use env variables only
@@ -367,7 +384,11 @@ export class ExecutorService {
       const occ: Record<string, number> = {};
       const re = /\{\{\s*([\p{L}\p{N}_.\-]+)\s*\}\}/gu;
       for (const t of texts) {
-        for (const m of t.matchAll(re)) occ[m[1]] = (occ[m[1]] ?? 0) + 1;
+        for (const m of t.matchAll(re)) {
+          if (!extraContext || !Object.prototype.hasOwnProperty.call(extraContext, m[1])) {
+            occ[m[1]] = (occ[m[1]] ?? 0) + 1;
+          }
+        }
       }
       const resolved = await this.vars.resolveContext(true, undefined, occ);
       ctx = resolved.ctx;
@@ -409,7 +430,7 @@ export class ExecutorService {
           key: sub(p.key) ?? '',
           // Substitute only text part values and filenames. data (base64) is left as-is.
           value: p.type === 'file' ? p.value : (sub(p.value) ?? ''),
-          filename: sub(p.filename) ?? p.filename,
+          filename: p.type === 'file' ? (sub(p.filename) ?? p.filename) : p.filename,
         })),
         authConfig: this.substituteAuthConfig(dto.authConfig, sub),
       },
@@ -437,14 +458,19 @@ export class ExecutorService {
     );
     if (enabled.length === 0) return rawUrl;
 
-    const hasQuery = rawUrl.includes('?');
+    const hashIndex = rawUrl.indexOf('#');
+    const base = hashIndex === -1 ? rawUrl : rawUrl.slice(0, hashIndex);
+    const fragment = hashIndex === -1 ? '' : rawUrl.slice(hashIndex);
+    const separator = base.includes('?')
+      ? /[?&]$/.test(base) ? '' : '&'
+      : '?';
     const qs = enabled
       .map(
         (p) =>
           `${encodeURIComponent(p.key)}=${encodeURIComponent(p.value ?? '')}`,
       )
       .join('&');
-    return rawUrl + (hasQuery ? '&' : '?') + qs;
+    return base + separator + qs + fragment;
   }
 
   private buildHeaders(dto: ExecuteDto): Record<string, string> {

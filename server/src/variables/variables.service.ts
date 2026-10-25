@@ -305,7 +305,8 @@ export class VariablesService {
   // ================= Substitution engine =================
 
   /**
-   * Evaluate active env variables + all rules to build a { name: value } context.
+   * Evaluate requested rules and their dependencies against environment variables.
+   * Omitting occurrence counts evaluates all rules for previews.
    * If persist=true, sequence rule state is actually incremented and saved.
    */
   async resolveContext(
@@ -335,8 +336,25 @@ export class VariablesService {
     const ctxLists: Record<string, string[]> = {};
     const errors: Record<string, string> = {};
 
-    const rules = await this.prisma.variableRule.findMany();
-    const ruleByName = new Map(rules.map((r) => [r.name, r]));
+    const allRules = await this.prisma.variableRule.findMany();
+    const ruleByName = new Map(allRules.map((r) => [r.name, r]));
+    const needed = new Set<string>();
+    const rules: typeof allRules = [];
+    const includeRule = (name: string) => {
+      if (needed.has(name)) return;
+      needed.add(name);
+      const rule = ruleByName.get(name);
+      if (!rule) return;
+      if (rule.type === 'expression') {
+        for (const dependency of expressionVariables((rule.config as any)?.expr ?? '')) {
+          includeRule(dependency);
+        }
+      }
+      rules.push(rule);
+    };
+    for (const name of occ === undefined ? ruleByName.keys() : Object.keys(occ)) {
+      includeRule(name);
+    }
     const expressions: typeof rules = [];
 
     // Shared, threaded state for stateful rules (e.g. sequence): every consumption — a direct
