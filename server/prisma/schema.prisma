@@ -164,6 +164,7 @@ model ScenarioRun {
   histories  CallHistory[]
   startedAt  DateTime      @default(now())
   finishedAt DateTime?
+  error      String?
 
   @@index([scenarioId])
 }

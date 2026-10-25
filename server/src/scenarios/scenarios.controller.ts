@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -55,6 +56,12 @@ export class ScenariosController {
   @Post(':id/run')
   run(@Param('id') id: string) {
     return this.service.run(id);
+  }
+
+  @Post(':id/runs')
+  @HttpCode(202)
+  startRun(@Param('id') id: string) {
+    return this.service.startRun(id);
   }
 
   // ---- steps ----

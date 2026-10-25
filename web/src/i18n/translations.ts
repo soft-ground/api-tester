@@ -72,6 +72,7 @@ const ko: Dict = {
   'common.close': '닫기',
   'common.run': '실행',
   'common.running': '실행 중…',
+  'common.loading': '불러오는 중…',
 
   // dialogs (modal confirm/prompt/alert)
   'dialog.confirmTitle': '확인',
@@ -469,6 +470,7 @@ const en: Dict = {
   'common.close': 'Close',
   'common.run': 'Run',
   'common.running': 'Running…',
+  'common.loading': 'Loading…',
 
   'dialog.confirmTitle': 'Confirm',
   'dialog.inputTitle': 'Input',

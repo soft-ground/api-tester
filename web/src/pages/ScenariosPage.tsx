@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Assert,
   Collection,
@@ -20,15 +20,14 @@ import {
   deleteStep,
   getScenario,
   listCollections,
-  listRuns,
   listScenarios,
   reorderSteps,
-  runScenario,
   updateScenario,
   updateStep,
 } from '../api/client';
 import { useDialog } from '../components/DialogProvider';
 import { useT } from '../i18n';
+import { useScenarioRuns } from '../hooks/useScenarioRuns';
 
 function move<T>(arr: T[], from: number, to: number): T[] {
   const n = [...arr];
@@ -47,12 +46,12 @@ export default function ScenariosPage() {
   const { confirm, prompt } = useDialog();
   const [scenarios, setScenarios] = useState<ScenarioSummary[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
   const [detail, setDetail] = useState<ScenarioDetail | null>(null);
   const [endpoints, setEndpoints] = useState<FlatEndpoint[]>([]);
   const [pickEp, setPickEp] = useState('');
-  const [running, setRunning] = useState(false);
-  const [lastRun, setLastRun] = useState<ScenarioRun | null>(null);
-  const [pastRuns, setPastRuns] = useState<ScenarioRun[]>([]);
+  const { running, loading, lastRun, pastRuns, setLastRun, error: runError, start: onRun } = useScenarioRuns(selectedId);
   const [dragStep, setDragStep] = useState<number | null>(null);
   const [listWidth, setListWidth] = useState<number>(
     () => Number(localStorage.getItem('scnListWidth')) || 280,
@@ -95,14 +94,13 @@ export default function ScenariosPage() {
   }, []);
 
   const loadDetail = async (id: string) => {
-    setDetail(await getScenario(id));
-    setLastRun(null);
-    setPastRuns(await listRuns(id));
+    const loaded = await getScenario(id);
+    if (selectedIdRef.current === id) setDetail(loaded);
   };
 
   useEffect(() => {
+    setDetail(null);
     if (selectedId) loadDetail(selectedId);
-    else setDetail(null);
   }, [selectedId]);
 
   const onCreate = async () => {
@@ -160,19 +158,6 @@ export default function ScenariosPage() {
     await reorderSteps(detail.id, next.map((s) => s.id));
   };
 
-  const onRun = async () => {
-    if (!selectedId) return;
-    setRunning(true);
-    setLastRun(null);
-    try {
-      const run = await runScenario(selectedId);
-      setLastRun(run);
-      setPastRuns(await listRuns(selectedId));
-    } finally {
-      setRunning(false);
-    }
-  };
-
   return (
     <div className="scn-layout">
       <div className="tree-panel" style={{ width: listWidth }}>
@@ -220,11 +205,14 @@ export default function ScenariosPage() {
               <button
                 className="btn btn-send"
                 onClick={onRun}
-                disabled={running || detail.steps.length === 0}
+                disabled={loading || running || detail.steps.length === 0}
               >
-                {running ? t('common.running') : t('scn.run')}
+                {loading ? t('common.loading') : running ? t('common.running') : t('scn.run')}
               </button>
             </div>
+
+            {runError && <p className="error-text" role="alert">{runError}</p>}
+            {lastRun?.error && <p className="error-text" role="alert">{lastRun.error}</p>}
 
             <div className="scn-steps">
               {detail.steps.map((step, i) => (
@@ -598,7 +586,9 @@ function RunSummary({ run }: { run: ScenarioRun }) {
     <div className="run-summary">
       <div className="run-summary-head">
         <span className={`run-badge run-${run.status}`}>
-          {run.status === 'passed' ? t('scn.runPassed') : t('scn.runFailed')}
+          {run.status === 'running'
+            ? t('scn.statusRunning')
+            : run.status === 'passed' ? t('scn.runPassed') : t('scn.runFailed')}
         </span>
         <span className="run-summary-count">
           {t('scn.stepsPassed', { passed, total: results.length })}

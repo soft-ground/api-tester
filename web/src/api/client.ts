@@ -478,6 +478,7 @@ export interface ScenarioRun {
   results: StepResult[] | DataDrivenResults;
   startedAt: string;
   finishedAt: string | null;
+  error?: string | null;
 }
 // Determine whether it is a data-driven result
 export function isDataDriven(
@@ -526,11 +527,11 @@ export async function reorderSteps(scenarioId: string, ids: string[]) {
   await api.post(`/scenarios/${scenarioId}/steps/reorder`, { ids });
 }
 export async function runScenario(id: string): Promise<ScenarioRun> {
-  const { data } = await api.post(`/scenarios/${id}/run`);
+  const { data } = await api.post(`/scenarios/${id}/runs`);
   return data;
 }
-export async function listRuns(scenarioId: string): Promise<ScenarioRun[]> {
-  const { data } = await api.get(`/scenarios/${scenarioId}/runs`);
+export async function listRuns(scenarioId: string, signal?: AbortSignal): Promise<ScenarioRun[]> {
+  const { data } = await api.get(`/scenarios/${scenarioId}/runs`, { signal });
   return data;
 }
 
