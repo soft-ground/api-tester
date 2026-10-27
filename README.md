@@ -175,8 +175,10 @@ cp .env.example .env
 docker compose -f docker-compose.ghcr.yml up -d
 ```
 
-Images are published on each release. Pin a specific version by replacing `:latest` with `:1.8.0`
+Images are published on each release. Pin a specific version by replacing `:latest` with `:1.9.0`
 in [docker-compose.ghcr.yml](./docker-compose.ghcr.yml).
+
+See the [1.9.0 upgrade notes](./docs/releases/v1.9.0.md) for database migration and shared-access settings.
 
 ---
 
