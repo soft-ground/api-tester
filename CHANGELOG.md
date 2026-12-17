@@ -9,6 +9,11 @@ Published images for each release are on GHCR (`ghcr.io/soft-ground/api-tester-w
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-17
+
+Release notes: [web/server 1.10.0](docs/releases/v1.10.0.md) and
+[desktop 0.1.13](docs/releases/desktop-v0.1.13.md).
+
 ### Added
 - Sort the APIs in each collection by name (display only; the stored order is unchanged).
 
@@ -199,7 +204,8 @@ Initial public open-source release (SOFT GROUND, MIT).
 - Import from OpenAPI (Swagger) and curl; full-workspace backup import/export (merge-only).
 - Self-hosted Docker deployment and a bilingual (English / Korean) UI.
 
-[Unreleased]: https://github.com/soft-ground/api-tester/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/soft-ground/api-tester/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/soft-ground/api-tester/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/soft-ground/api-tester/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/soft-ground/api-tester/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/soft-ground/api-tester/compare/v1.6.0...v1.7.0
