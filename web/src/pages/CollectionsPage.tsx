@@ -23,6 +23,7 @@ import Modal from '../components/Modal';
 import ImportModal from '../components/ImportModal';
 import { useDialog } from '../components/DialogProvider';
 import { useT } from '../i18n';
+import { NameSort, sortByName } from '../lib/sortByName';
 
 // Move an array item from one position to another
 function move<T>(arr: T[], from: number, to: number): T[] {
@@ -76,6 +77,15 @@ export default function CollectionsPage() {
     }
   });
 
+  // Display-only ordering of the APIs inside each collection (the stored order is unchanged)
+  const [apiSort, setApiSort] = useState<NameSort>(() => {
+    const s = localStorage.getItem('apiListSort');
+    return s === 'asc' || s === 'desc' ? s : 'default';
+  });
+
+  useEffect(() => {
+    localStorage.setItem('apiListSort', apiSort);
+  }, [apiSort]);
   useEffect(() => {
     localStorage.setItem('apiListWidth', String(treeWidth));
   }, [treeWidth]);
@@ -389,7 +399,12 @@ export default function CollectionsPage() {
     setDrag(null);
     setDropTarget(null);
     if (!d || d.kind !== 'ep') return;
-    if (d.colId === col.id) {
+    // Sorted by name: a row position says nothing about the stored order, so only move between
+    // collections and leave the order alone.
+    if (apiSort !== 'default') {
+      if (d.colId === col.id) return;
+      await updateEndpoint(d.id, { collectionId: col.id });
+    } else if (d.colId === col.id) {
       const from = col.endpoints.findIndex((x) => x.id === d.id);
       if (from < 0 || from === to) return;
       const next = move(col.endpoints, from, to);
@@ -511,7 +526,7 @@ export default function CollectionsPage() {
         </div>
         {!collapsed && (
           <>
-            {col.endpoints.map((ep, ei) => (
+            {sortByName(col.endpoints, apiSort).map((ep, ei) => (
               <div
                 key={ep.id}
                 className={
@@ -530,7 +545,8 @@ export default function CollectionsPage() {
                   setDropTarget(null);
                 }}
                 onDragOver={(e) => {
-                  if (drag?.kind === 'ep') e.preventDefault();
+                  if (drag?.kind === 'ep' && (apiSort === 'default' || drag.colId !== col.id))
+                    e.preventDefault();
                 }}
                 onDrop={(e) => onEpDrop(e, col, ei)}
                 onClick={() => setSelectedId(ep.id)}
@@ -652,6 +668,17 @@ export default function CollectionsPage() {
         </div>
         {collections.length > 0 && (
           <div className="tree-subbar">
+            <select
+              className="var-sort api-sort"
+              value={apiSort}
+              onChange={(e) => setApiSort(e.target.value as NameSort)}
+              title={t('col.sortTitle')}
+              aria-label={t('col.sortTitle')}
+            >
+              <option value="default">{t('env.sortDefault')}</option>
+              <option value="asc">{t('env.sortAsc')}</option>
+              <option value="desc">{t('env.sortDesc')}</option>
+            </select>
             <button
               className="tree-tool-btn"
               onClick={collapseAll}

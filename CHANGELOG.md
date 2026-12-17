@@ -9,6 +9,9 @@ Published images for each release are on GHCR (`ghcr.io/soft-ground/api-tester-w
 
 ## [Unreleased]
 
+### Added
+- Sort the APIs in each collection by name (display only; the stored order is unchanged).
+
 ## [Desktop 0.1.12] - 2026-12-17
 
 Release notes: [desktop 0.1.12](docs/releases/desktop-v0.1.12.md).

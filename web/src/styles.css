@@ -933,6 +933,10 @@ textarea:focus {
   background: var(--panel);
   z-index: 4;
 }
+.api-sort {
+  margin-right: auto;
+  padding: 2px 6px;
+}
 .tree-tool-btn {
   background: transparent;
   border: none;
