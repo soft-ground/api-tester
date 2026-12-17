@@ -8,7 +8,7 @@ Download installers from [GitHub Releases](https://github.com/soft-ground/api-te
 (tags beginning with `desktop-v`). Windows, macOS, and Linux packages include the server, UI,
 and PostgreSQL. Installers are currently unsigned; see the packaging notes below.
 
-See the [0.1.11 release notes](../docs/releases/desktop-v0.1.11.md) for changes and upgrade behavior.
+See the [0.1.12 release notes](../docs/releases/desktop-v0.1.12.md) for changes and upgrade behavior.
 
 ## Why Electron (not Tauri)
 

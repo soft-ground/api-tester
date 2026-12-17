@@ -8,6 +8,7 @@ interface PgCluster {
   start(): Promise<void>;
   stop(): Promise<void>;
   createDatabase(name: string): Promise<void>;
+  process?: unknown; // the library's postgres child process handle
 }
 type PgCtor = new (opts: Record<string, unknown>) => PgCluster;
 
@@ -93,14 +94,88 @@ function seedFromTemplate(dataDir: string): boolean {
   }
 }
 
+// Directories initdb creates that are empty in a fresh cluster. Postgres refuses to start without
+// them, but electron-builder does not copy empty directories, so the packaged pg-template (and any
+// data directory seeded from it) lacks them.
+const PG_EMPTY_DIRS = [
+  'pg_commit_ts',
+  'pg_dynshmem',
+  'pg_logical/mappings',
+  'pg_logical/snapshots',
+  'pg_multixact/members',
+  'pg_multixact/offsets',
+  'pg_notify',
+  'pg_replslot',
+  'pg_serial',
+  'pg_snapshots',
+  'pg_stat',
+  'pg_stat_tmp',
+  'pg_subtrans',
+  'pg_tblspc',
+  'pg_twophase',
+  'pg_wal/archive_status',
+  'pg_wal/summaries',
+];
+
+export function ensurePgDirs(dataDir: string): void {
+  for (const dir of PG_EMPTY_DIRS) {
+    fs.mkdirSync(path.join(dataDir, dir), { recursive: true });
+  }
+}
+
+// Generous, so that crash recovery on a slow disk is not cut off.
+const START_TIMEOUT_MS = 120_000;
+
+// pg.start() rejects with no value when postgres exits early, and never settles if postgres neither
+// exits nor reports ready. Turn both into an Error that says what happened.
+async function startCluster(pg: PgCluster, recentOutput: () => string): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  let timedOut = false;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      reject(new Error());
+    }, START_TIMEOUT_MS);
+  });
+  try {
+    await Promise.race([pg.start(), timeout]);
+  } catch (e) {
+    const reason = timedOut
+      ? `did not become ready within ${START_TIMEOUT_MS / 1000} seconds`
+      : e instanceof Error
+        ? `could not be started: ${e.message}`
+        : 'exited during startup';
+    if (timedOut) {
+      await pg.stop();
+    } else {
+      // stop() waits for an 'exit' event that has already fired, so drop the dead handle.
+      pg.process = undefined;
+    }
+    throw new Error(`The local database ${reason}.\n${recentOutput()}`);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // Start (initialising on first run) an embedded Postgres cluster under the app's userData dir
 // and ensure the app database exists. This is what makes the desktop build fully standalone:
 // no external Postgres and no DATABASE_URL to set by hand.
-export async function startEmbeddedPostgres(port: number): Promise<EmbeddedDb> {
+export async function startEmbeddedPostgres(
+  port: number,
+  log: (line: string) => void,
+): Promise<EmbeddedDb> {
   const mod = (await importEsm('embedded-postgres')) as { default: PgCtor };
   const EmbeddedPostgres = mod.default;
 
   const dataDir = path.join(app.getPath('userData'), 'pgdata');
+  const output: string[] = []; // last few messages, shown on the error screen
+  const record = (message: unknown): void => {
+    const text = String(message).trim();
+    if (!text) return;
+    log(`[postgres] ${text}`);
+    output.push(text);
+    if (output.length > 5) output.shift();
+  };
   const pg = new EmbeddedPostgres({
     databaseDir: dataDir,
     user: PG_USER,
@@ -118,7 +193,8 @@ export async function startEmbeddedPostgres(port: number): Promise<EmbeddedDb> {
     // 0xFFFFFFFF"), taking the server down mid-startup. Force synchronous I/O so no worker
     // subprocesses are spawned — stable, at a negligible cost for a local single-user DB.
     postgresFlags: ['-c', 'io_method=sync'],
-    onError: (e: unknown) => console.error('[postgres]', e),
+    onLog: record,
+    onError: record,
   });
 
   // First run only (empty data dir): seed from a pre-built template if one matches this exact
@@ -127,7 +203,8 @@ export async function startEmbeddedPostgres(port: number): Promise<EmbeddedDb> {
     await pg.initialise();
   }
   clearStaleLock(dataDir); // self-heal after a previous ungraceful exit
-  await pg.start();
+  ensurePgDirs(dataDir); // also repairs data directories seeded by 0.1.5 - 0.1.11
+  await startCluster(pg, () => output.join('\n'));
 
   // Ensure the app database exists (created once; ignore "already exists").
   try {

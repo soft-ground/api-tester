@@ -9,6 +9,17 @@ Published images for each release are on GHCR (`ghcr.io/soft-ground/api-tester-w
 
 ## [Unreleased]
 
+## [Desktop 0.1.12] - 2026-12-17
+
+Release notes: [desktop 0.1.12](docs/releases/desktop-v0.1.12.md).
+
+### Fixed
+- Desktop: fresh installs no longer stay on "Preparing local database". The packaged database
+  template lacked empty directories that PostgreSQL requires; they are now created at startup,
+  which also repairs affected installations.
+- Desktop: database startup failures are shown on screen and written to the log, and startup
+  times out after 120 seconds instead of waiting indefinitely.
+
 ## [1.9.0] - 2026-10-27
 
 Release notes: [web/server 1.9.0](docs/releases/v1.9.0.md) and

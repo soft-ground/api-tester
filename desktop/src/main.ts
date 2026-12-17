@@ -228,7 +228,7 @@ function sendBootError(message: string): void {
 
 async function bootAttempt(port: number): Promise<void> {
   sendBoot('db');
-  embeddedDb = await startEmbeddedPostgres(await freePort());
+  embeddedDb = await startEmbeddedPostgres(await freePort(), log);
   sendBoot('migrate');
   await runMigrations(embeddedDb.databaseUrl);
   sendBoot('server');
@@ -264,11 +264,13 @@ async function boot(): Promise<void> {
       await mainWindow?.loadURL(process.env.VITE_DEV_SERVER_URL ?? `http://127.0.0.1:${port}`);
       return;
     } catch (err) {
-      log(`[boot] attempt ${attempt}/${MAX_BOOT_ATTEMPTS} failed: ${(err as Error).message}`);
+      // Libraries can reject with a string or with nothing at all.
+      const message = err instanceof Error ? err.message : String(err ?? 'unknown error');
+      log(`[boot] attempt ${attempt}/${MAX_BOOT_ATTEMPTS} failed: ${message}`);
       await teardown();
       const isLastAttempt = attempt === MAX_BOOT_ATTEMPTS;
       if (isLastAttempt) {
-        sendBootError((err as Error).message);
+        sendBootError(message);
         return;
       }
       await delay(RETRY_BACKOFF_MS[attempt - 1] ?? RETRY_BACKOFF_MS[RETRY_BACKOFF_MS.length - 1]);
