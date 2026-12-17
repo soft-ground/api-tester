@@ -45,7 +45,7 @@ function freePort() {
 async function verifyTemplateBoots(resources, binDir) {
   const template = join(resources, 'pg-template');
   const tagFile = join(template, 'ARCH_TAG');
-  const { archTag, ensurePgDirs } = await import(
+  const { archTag, preparePgDataDir } = await import(
     pathToFileURL(join(here, '..', 'dist', 'db.js')).href
   );
   if (!existsSync(tagFile) || readFileSync(tagFile, 'utf8').trim() !== archTag()) return;
@@ -56,7 +56,7 @@ async function verifyTemplateBoots(resources, binDir) {
   const pgCtl = join(binDir, process.platform === 'win32' ? 'pg_ctl.exe' : 'pg_ctl');
   try {
     cpSync(template, data, { recursive: true });
-    ensurePgDirs(data);
+    preparePgDataDir(data);
     const port = await freePort();
     // pg_ctl rather than postgres directly: it also works from an elevated Windows CI runner.
     // Unix sockets are off because their default directory may not be writable.

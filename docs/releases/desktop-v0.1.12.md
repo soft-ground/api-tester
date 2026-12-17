@@ -7,6 +7,8 @@ Release date: 2026-12-17. Desktop tag: `desktop-v0.1.12`. Bundled server and web
 - Fixed: a fresh install could stay on "Preparing local database" indefinitely. The packaged
   database template was missing empty directories that PostgreSQL requires. They are now created
   at startup.
+- Fixed: on Linux and macOS, a database directory created from the packaged template had
+  permissions that PostgreSQL rejects. Owner-only permissions are now set at startup.
 - Database startup failures now appear on the error screen and are written to the log.
 - Database startup stops waiting after 120 seconds per attempt instead of waiting indefinitely.
 

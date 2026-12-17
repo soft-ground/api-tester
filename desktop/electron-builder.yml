@@ -68,7 +68,7 @@ nsis:
   perMachine: false
   allowToChangeInstallationDirectory: true
 
-# Built on the macos-14 (Apple Silicon) runner for both arches: arm64 natively and x64 as a
+# Built on the macos-15 (Apple Silicon) runner for both arches: arm64 natively and x64 as a
 # cross-target (GitHub retired the Intel macos-13 runners). The CI fetches the darwin-x64 Postgres
 # binary so the x64 dmg is complete. The ${arch} in the name keeps the two dmgs (and their
 # blockmaps) from colliding as release assets. Unsigned (Gatekeeper prompt on first launch);

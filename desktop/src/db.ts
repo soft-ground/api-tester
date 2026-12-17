@@ -117,10 +117,13 @@ const PG_EMPTY_DIRS = [
   'pg_wal/summaries',
 ];
 
-export function ensurePgDirs(dataDir: string): void {
+// Also restores owner-only permissions: copying the template leaves the data directory readable by
+// others, which Postgres rejects on Linux and macOS. (No effect on Windows.)
+export function preparePgDataDir(dataDir: string): void {
   for (const dir of PG_EMPTY_DIRS) {
     fs.mkdirSync(path.join(dataDir, dir), { recursive: true });
   }
+  fs.chmodSync(dataDir, 0o700);
 }
 
 // Generous, so that crash recovery on a slow disk is not cut off.
@@ -203,7 +206,7 @@ export async function startEmbeddedPostgres(
     await pg.initialise();
   }
   clearStaleLock(dataDir); // self-heal after a previous ungraceful exit
-  ensurePgDirs(dataDir); // also repairs data directories seeded by 0.1.5 - 0.1.11
+  preparePgDataDir(dataDir); // also repairs data directories seeded by 0.1.5 - 0.1.11
   await startCluster(pg, () => output.join('\n'));
 
   // Ensure the app database exists (created once; ignore "already exists").

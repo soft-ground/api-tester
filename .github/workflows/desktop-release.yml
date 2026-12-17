@@ -9,7 +9,7 @@
 # optionalDependency Postgres binary matching the runner's os+cpu):
 #   windows-latest -> NSIS .exe (x64)
 #   ubuntu-latest  -> .deb + portable .tar.gz (x86_64)
-#   macos-14       -> two dmgs: arm64 (Apple Silicon, native) + x64 (Intel, cross-built here
+#   macos-15       -> two dmgs: arm64 (Apple Silicon, native) + x64 (Intel, cross-built here
 #                    because GitHub retired the Intel macos-13 runners)
 # Builds are UNSIGNED (no certificate configured) — Windows shows a dismissible SmartScreen
 # prompt, macOS needs a right-click -> Open (Gatekeeper). See milestone 6 for warning-free
@@ -31,10 +31,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-14 (Apple Silicon) builds BOTH mac arches — arm64 natively and x64 by cross-target
+        # macos-15 (Apple Silicon) builds BOTH mac arches — arm64 natively and x64 by cross-target
         # — because GitHub has retired the Intel macos-13 runners, so an Intel-native job just
         # queues forever. The x64 embedded-Postgres binary is fetched explicitly for the x64 dmg.
-        os: [windows-latest, ubuntu-latest, macos-14]
+        os: [windows-latest, ubuntu-latest, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

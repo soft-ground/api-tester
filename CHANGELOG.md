@@ -17,6 +17,8 @@ Release notes: [desktop 0.1.12](docs/releases/desktop-v0.1.12.md).
 - Desktop: fresh installs no longer stay on "Preparing local database". The packaged database
   template lacked empty directories that PostgreSQL requires; they are now created at startup,
   which also repairs affected installations.
+- Desktop: set owner-only permissions on the database directory, which PostgreSQL requires on
+  Linux and macOS.
 - Desktop: database startup failures are shown on screen and written to the log, and startup
   times out after 120 seconds instead of waiting indefinitely.
 
